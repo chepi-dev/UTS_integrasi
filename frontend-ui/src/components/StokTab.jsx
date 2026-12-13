@@ -16,14 +16,13 @@ export default function StokTab({ role }) {
     nama_produk: '',
     jenis_produk: 'tempe',
     harga_satuan: '',
-    stok_gudang: 0,
+    stok_awal: 0,
   });
 
   // Form Catat Produksi (Petugas Gudang)
   const [produksiForm, setProduksiForm] = useState({
     kode_produk: '',
     jumlah_produksi: '',
-    catatan: '',
   });
 
   const loadProduk = async () => {
@@ -54,10 +53,10 @@ export default function StokTab({ role }) {
       await createProduk({
         ...newProduk,
         harga_satuan: Number(newProduk.harga_satuan),
-        stok_gudang: Number(newProduk.stok_gudang),
+        stok_awal: Number(newProduk.stok_awal || 0),
       });
       setSuccessMsg('Produk baru berhasil ditambahkan ke katalog.');
-      setNewProduk({ kode_produk: '', nama_produk: '', jenis_produk: 'tempe', harga_satuan: '', stok_gudang: 0 });
+      setNewProduk({ kode_produk: '', nama_produk: '', jenis_produk: 'tempe', harga_satuan: '', stok_awal: 0 });
       loadProduk();
     } catch (err) {
       setError({ status: err.status, title: err.message, detail: err.detail });
@@ -74,7 +73,7 @@ export default function StokTab({ role }) {
         catatan: produksiForm.catatan || 'Produksi harian masuk',
       });
       setSuccessMsg(`Stok produksi ${produksiForm.kode_produk} berhasil ditambahkan.`);
-      setProduksiForm((prev) => ({ ...prev, jumlah_produksi: '', catatan: '' }));
+      setProduksiForm((prev) => ({ ...prev, jumlah_produksi: '' }));
       loadProduk();
     } catch (err) {
       setError({ status: err.status, title: err.message, detail: err.detail });
@@ -148,7 +147,7 @@ export default function StokTab({ role }) {
             <Factory className="w-5 h-5 text-amber-600" />
             <h2>Catat Hasil Produksi Masuk Gudang</h2>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <select
               value={produksiForm.kode_produk}
               onChange={(e) => setProduksiForm({ ...produksiForm, kode_produk: e.target.value })}
@@ -167,13 +166,6 @@ export default function StokTab({ role }) {
               min="1"
               value={produksiForm.jumlah_produksi}
               onChange={(e) => setProduksiForm({ ...produksiForm, jumlah_produksi: e.target.value })}
-              className="px-3 py-2 border border-slate-300 rounded-xl text-sm"
-            />
-            <input
-              type="text"
-              placeholder="Catatan (opsional)"
-              value={produksiForm.catatan}
-              onChange={(e) => setProduksiForm({ ...produksiForm, catatan: e.target.value })}
               className="px-3 py-2 border border-slate-300 rounded-xl text-sm"
             />
             <button
