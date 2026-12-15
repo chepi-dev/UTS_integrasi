@@ -5,6 +5,7 @@ import { getPedagang } from '../api/pedagangApi';
 import { getKonsinyasi, getDetailKonsinyasi, ambilKonsinyasi, setorKonsinyasi } from '../api/konsinyasiApi';
 import { formatRupiah } from '../utils/format';
 import ErrorAlert from './ErrorAlert';
+import StrukSetoranModal from './StrukSetoranModal';
 
 export default function KonsinyasiTab() {
   const [produkList, setProdukList] = useState([]);
@@ -21,6 +22,7 @@ export default function KonsinyasiTab() {
   // State Modal Setoran Sore
   const [selectedManifest, setSelectedManifest] = useState(null);
   const [setorItems, setSetorItems] = useState([]);
+  const [strukManifest, setStrukManifest] = useState(null);
 
   const loadInitial = async () => {
     try {
@@ -118,6 +120,7 @@ export default function KonsinyasiTab() {
         `Setoran ${res.kode_manifest} selesai! Tagihan: ${formatRupiah(res.total_tagihan_setoran)} | Waste: ${formatRupiah(res.total_kerugian_waste)} | Deposit ${formatRupiah(res.nominal_deposit)} dikembalikan.`
       );
       setSelectedManifest(null);
+      setStrukManifest(res);
       loadInitial();
     } catch (err) {
       setError({ status: err.status, title: err.message, detail: err.detail });
@@ -417,6 +420,7 @@ export default function KonsinyasiTab() {
           </form>
         </div>
       )}
+      <StrukSetoranModal manifest={strukManifest} onClose={() => setStrukManifest(null)} />
     </div>
   );
 }

@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Eye, Calendar } from 'lucide-react';
+import { ClipboardList, Eye, Calendar, Printer } from 'lucide-react';
 import { getKonsinyasi, getDetailKonsinyasi } from '../api/konsinyasiApi';
 import { formatRupiah, formatWaktu } from '../utils/format';
 import ErrorAlert from './ErrorAlert';
+import StrukSetoranModal from './StrukSetoranModal';
 
 export default function TransaksiTab() {
   const [list, setList] = useState([]);
   const [tanggal, setTanggal] = useState('');
   const [status, setStatus] = useState('');
   const [detail, setDetail] = useState(null);
+  const [strukManifest, setStrukManifest] = useState(null);
   const [error, setError] = useState(null);
 
   const loadData = async () => {
@@ -24,6 +26,15 @@ export default function TransaksiTab() {
   useEffect(() => {
     loadData();
   }, [tanggal, status]);
+
+  const openStruk = async (kodeManifest) => {
+    try {
+      const res = await getDetailKonsinyasi(kodeManifest);
+      setStrukManifest(res);
+    } catch (err) {
+      setError({ status: err.status, title: err.message, detail: err.detail });
+    }
+  };
 
   const openDetail = async (kodeManifest) => {
     try {
@@ -121,12 +132,22 @@ export default function TransaksiTab() {
                   <td className="px-5 py-3 font-medium text-emerald-700">{formatRupiah(m.total_tagihan_setoran)}</td>
                   <td className="px-5 py-3 text-red-600">{formatRupiah(m.total_kerugian_waste)}</td>
                   <td className="px-5 py-3 text-right">
-                    <button
-                      onClick={() => openDetail(m.kode_manifest)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5" /> Rincian
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        onClick={() => openDetail(m.kode_manifest)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> Rincian
+                      </button>
+                      {m.status === 'SELESAI' && (
+                        <button
+                          onClick={() => openStruk(m.kode_manifest)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-amber-800 bg-amber-100 hover:bg-amber-200 rounded-lg cursor-pointer"
+                        >
+                          <Printer className="w-3.5 h-3.5" /> Struk
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))
@@ -183,6 +204,7 @@ export default function TransaksiTab() {
           </div>
         </div>
       )}
+      <StrukSetoranModal manifest={strukManifest} onClose={() => setStrukManifest(null)} />
     </div>
   );
 }
