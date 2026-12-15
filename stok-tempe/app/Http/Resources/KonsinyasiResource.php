@@ -17,6 +17,8 @@ class KonsinyasiResource extends JsonResource
             ],
             'tanggal_konsinyasi' => $this->tanggal_konsinyasi->format('Y-m-d'),
             'status' => $this->status,
+            'nominal_deposit' => $this->nominal_deposit,
+            'status_deposit' => $this->status_deposit,
             'waktu_ambil' => $this->waktu_ambil?->toISOString(),
             'waktu_setor' => $this->waktu_setor?->toISOString(),
             'total_tagihan_setoran' => $this->total_tagihan_setoran,

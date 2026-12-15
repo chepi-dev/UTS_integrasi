@@ -18,6 +18,8 @@ class Konsinyasi extends Model
         'kode_pedagang',
         'tanggal_konsinyasi',
         'status',
+        'nominal_deposit',
+        'status_deposit',
         'total_tagihan_setoran',
         'total_kerugian_waste',
         'waktu_ambil',
@@ -26,6 +28,7 @@ class Konsinyasi extends Model
 
     protected $casts = [
         'tanggal_konsinyasi' => 'date:Y-m-d',
+        'nominal_deposit' => 'integer',
         'total_tagihan_setoran' => 'integer',
         'total_kerugian_waste' => 'integer',
         'waktu_ambil' => 'datetime',

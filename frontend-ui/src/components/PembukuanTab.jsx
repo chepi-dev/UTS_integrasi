@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
-import { BookOpen, TrendingUp, TrendingDown, Calendar } from 'lucide-react';
+import { BookOpen, TrendingUp, TrendingDown, Calendar, CheckCircle2 } from 'lucide-react';
 import { getPembukuan } from '../api/pembukuanApi';
 import { formatRupiah } from '../utils/format';
 import ErrorAlert from './ErrorAlert';
 
 export default function PembukuanTab() {
   const [tanggal, setTanggal] = useState('');
-  const [ringkasan, setRingkasan] = useState({ total_pemasukan: 0, total_kerugian_waste: 0 });
+  const [ringkasan, setRingkasan] = useState({
+    total_pemasukan: 0,
+    total_kerugian_waste: 0,
+    total_deposit_ditahan: 0,
+  });
   const [transaksi, setTransaksi] = useState([]);
   const [error, setError] = useState(null);
 
@@ -14,7 +18,9 @@ export default function PembukuanTab() {
     setError(null);
     try {
       const res = await getPembukuan(tanggal);
-      setRingkasan(res.ringkasan || { total_pemasukan: 0, total_kerugian_waste: 0 });
+      setRingkasan(
+        res.ringkasan || { total_pemasukan: 0, total_kerugian_waste: 0, total_deposit_ditahan: 0 }
+      );
       setTransaksi(res.transaksi || []);
     } catch (err) {
       setError({ status: err.status, title: err.message, detail: err.detail });
@@ -24,6 +30,13 @@ export default function PembukuanTab() {
   useEffect(() => {
     loadPembukuan();
   }, [tanggal]);
+
+  const badgeStyle = (jenis) => {
+    if (jenis === 'PEMASUKAN_SETORAN') return 'bg-emerald-100 text-emerald-700';
+    if (jenis === 'PENERIMAAN_DEPOSIT') return 'bg-blue-100 text-blue-700';
+    if (jenis === 'PENGEMBALIAN_DEPOSIT') return 'bg-slate-200 text-slate-700';
+    return 'bg-red-100 text-red-700';
+  };
 
   return (
     <div className="space-y-6">
@@ -57,7 +70,7 @@ export default function PembukuanTab() {
       </div>
 
       {/* Kartu Ringkasan Keuangan */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-center gap-4">
           <div className="p-3 bg-emerald-100 text-emerald-700 rounded-xl">
             <TrendingUp className="w-6 h-6" />
@@ -65,6 +78,16 @@ export default function PembukuanTab() {
           <div>
             <p className="text-xs text-slate-500 font-medium">Total Pemasukan Setoran</p>
             <p className="text-2xl font-bold text-emerald-700">{formatRupiah(ringkasan.total_pemasukan)}</p>
+          </div>
+        </div>
+
+        <div className="bg-white p-5 rounded-2xl border border-slate-200 flex items-center gap-4">
+          <div className="p-3 bg-blue-100 text-blue-700 rounded-xl">
+            <CheckCircle2 className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-xs text-slate-500 font-medium">Saldo Deposit Aktif (Ditahan)</p>
+            <p className="text-2xl font-bold text-blue-700">{formatRupiah(ringkasan.total_deposit_ditahan || 0)}</p>
           </div>
         </div>
 
@@ -106,13 +129,7 @@ export default function PembukuanTab() {
                   <td className="px-5 py-3 font-mono text-xs font-semibold">{j.kode_manifest}</td>
                   <td className="px-5 py-3">{j.nama_pedagang}</td>
                   <td className="px-5 py-3">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
-                        j.jenis_jurnal === 'PEMASUKAN_SETORAN'
-                          ? 'bg-emerald-100 text-emerald-700'
-                          : 'bg-red-100 text-red-700'
-                      }`}
-                    >
+                    <span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${badgeStyle(j.jenis_jurnal)}`}>
                       {j.jenis_jurnal}
                     </span>
                   </td>

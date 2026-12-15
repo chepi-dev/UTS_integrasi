@@ -17,11 +17,14 @@ class JurnalPembukuanController extends Controller
         }
 
         $jurnal = $query->get();
+        $depositMasuk = $jurnal->where('jenis_jurnal', 'PENERIMAAN_DEPOSIT')->sum('nominal');
+        $depositKembali = $jurnal->where('jenis_jurnal', 'PENGEMBALIAN_DEPOSIT')->sum('nominal');
 
         return response()->json([
             'ringkasan' => [
                 'total_pemasukan' => $jurnal->where('jenis_jurnal', 'PEMASUKAN_SETORAN')->sum('nominal'),
                 'total_kerugian_waste' => $jurnal->where('jenis_jurnal', 'BEBAN_WASTE')->sum('nominal'),
+                'total_deposit_ditahan' => max(0, $depositMasuk - $depositKembali),
             ],
             'transaksi' => $jurnal,
         ]);

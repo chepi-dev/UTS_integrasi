@@ -15,6 +15,7 @@ export default function KonsinyasiTab() {
 
   // State Form Ambil Pagi
   const [kodePedagang, setKodePedagang] = useState('');
+  const [nominalDeposit, setNominalDeposit] = useState('');
   const [ambilItems, setAmbilItems] = useState([{ kode_produk: '', jumlah_dibawa: 10 }]);
 
   // State Modal Setoran Sore
@@ -49,6 +50,13 @@ export default function KonsinyasiTab() {
     loadInitial();
   }, []);
 
+  const estimasiTotalBarang = ambilItems.reduce((sum, row) => {
+    const produk = produkList.find((p) => p.kode_produk === row.kode_produk);
+    return sum + (produk ? produk.harga_satuan * Number(row.jumlah_dibawa || 0) : 0);
+  }, 0);
+
+  const minimalDeposit = Math.ceil(estimasiTotalBarang * 0.5);
+
   const handleAmbilPagi = async (e) => {
     e.preventDefault();
     setError(null);
@@ -56,12 +64,16 @@ export default function KonsinyasiTab() {
     try {
       const res = await ambilKonsinyasi({
         kode_pedagang: kodePedagang,
+        nominal_deposit: Number(nominalDeposit || 0),
         items: ambilItems.map((i) => ({
           kode_produk: i.kode_produk,
           jumlah_dibawa: Number(i.jumlah_dibawa),
         })),
       });
-      setSuccessMsg(`Manifest ${res.kode_manifest} berhasil dibuat! Stok gudang otomatis terpotong.`);
+      setSuccessMsg(
+        `Manifest ${res.kode_manifest} berhasil dibuat dengan uang jaminan ${formatRupiah(res.nominal_deposit)}!`
+      );
+      setNominalDeposit('');
       loadInitial();
     } catch (err) {
       setError({ status: err.status, title: err.message, detail: err.detail });
@@ -103,7 +115,7 @@ export default function KonsinyasiTab() {
         })),
       });
       setSuccessMsg(
-        `Setoran ${res.kode_manifest} selesai! Tagihan: ${formatRupiah(res.total_tagihan_setoran)} | Waste: ${formatRupiah(res.total_kerugian_waste)}`
+        `Setoran ${res.kode_manifest} selesai! Tagihan: ${formatRupiah(res.total_tagihan_setoran)} | Waste: ${formatRupiah(res.total_kerugian_waste)} | Deposit ${formatRupiah(res.nominal_deposit)} dikembalikan.`
       );
       setSelectedManifest(null);
       loadInitial();
@@ -125,7 +137,7 @@ export default function KonsinyasiTab() {
       <form onSubmit={handleAmbilPagi} className="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
         <div className="flex items-center gap-2 font-semibold text-slate-800">
           <Truck className="w-5 h-5 text-amber-600" />
-          <h2>1. Pengambilan Konsinyasi Pagi (Buat Manifest)</h2>
+          <h2>1. Pengambilan Konsinyasi Pagi (Wajib Uang Jaminan / Deposit)</h2>
         </div>
 
         <div>
@@ -196,6 +208,45 @@ export default function KonsinyasiTab() {
           </button>
         </div>
 
+        {/* Bagian Uang Jaminan / Deposit */}
+        <div className="p-4 bg-amber-50/70 border border-amber-200 rounded-xl space-y-3">
+          <div className="flex flex-wrap justify-between gap-2 text-xs">
+            <span className="text-slate-600">
+              Estimasi Nilai Barang: <strong className="text-slate-800">{formatRupiah(estimasiTotalBarang)}</strong>
+            </span>
+            <span className="text-amber-800 font-semibold">
+              Minimal Uang Jaminan (50%): {formatRupiah(minimalDeposit)}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="number"
+              min="0"
+              placeholder={`Masukkan uang jaminan (min. ${minimalDeposit})`}
+              value={nominalDeposit}
+              onChange={(e) => setNominalDeposit(e.target.value)}
+              className="flex-1 min-w-[220px] px-3 py-2 border border-amber-300 rounded-xl text-sm bg-white"
+            />
+            <button
+              type="button"
+              onClick={() => setNominalDeposit(String(minimalDeposit))}
+              className="px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold rounded-xl text-xs cursor-pointer"
+            >
+              Isi Minimal 50%
+            </button>
+            <button
+              type="button"
+              onClick={() => setNominalDeposit(String(estimasiTotalBarang))}
+              className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold rounded-xl text-xs cursor-pointer"
+            >
+              Isi Penuh 100%
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500">
+            *Barang tidak dapat dikeluarkan jika uang jaminan kosong atau kurang dari 50% total nilai barang.
+          </p>
+        </div>
+
         <button
           type="submit"
           className="bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl text-sm py-2.5 px-5 cursor-pointer"
@@ -216,6 +267,7 @@ export default function KonsinyasiTab() {
               <th className="px-5 py-3">Kode Manifest</th>
               <th className="px-5 py-3">Pedagang</th>
               <th className="px-5 py-3">Tanggal</th>
+              <th className="px-5 py-3">Uang Jaminan</th>
               <th className="px-5 py-3">Status</th>
               <th className="px-5 py-3 text-right">Aksi</th>
             </tr>
@@ -223,7 +275,7 @@ export default function KonsinyasiTab() {
           <tbody className="divide-y divide-slate-100">
             {manifestBerjalan.length === 0 ? (
               <tr>
-                <td colSpan="5" className="px-5 py-6 text-center text-slate-400">
+                <td colSpan="6" className="px-5 py-6 text-center text-slate-400">
                   Tidak ada manifest berstatus BERJALAN saat ini.
                 </td>
               </tr>
@@ -233,6 +285,12 @@ export default function KonsinyasiTab() {
                   <td className="px-5 py-3 font-mono text-xs font-semibold">{m.kode_manifest}</td>
                   <td className="px-5 py-3 font-medium">{m.pedagang?.nama_pedagang || m.kode_pedagang}</td>
                   <td className="px-5 py-3">{m.tanggal_konsinyasi}</td>
+                  <td className="px-5 py-3">
+                    <span className="font-semibold text-blue-700">{formatRupiah(m.nominal_deposit)}</span>
+                    <span className="ml-1.5 px-2 py-0.5 bg-blue-50 text-blue-700 rounded-full text-[11px] font-semibold">
+                      {m.status_deposit || 'DITAHAN'}
+                    </span>
+                  </td>
                   <td className="px-5 py-3">
                     <span className="px-2.5 py-1 bg-amber-100 text-amber-800 rounded-full text-xs font-semibold">
                       {m.status}
@@ -264,7 +322,7 @@ export default function KonsinyasiTab() {
               <div>
                 <h3 className="font-bold text-slate-800">Rekonsiliasi Setoran: {selectedManifest.kode_manifest}</h3>
                 <p className="text-xs text-slate-500">
-                  Rumus wajib seimbang: Terjual + Retur Layak + Rusak = Jumlah Dibawa
+                  Uang Jaminan Ditahan: <strong>{formatRupiah(selectedManifest.nominal_deposit)}</strong> (otomatis dikembalikan saat setoran selesai)
                 </p>
               </div>
               <button

@@ -34,9 +34,6 @@ class KonsinyasiController extends Controller
         return response()->json(KonsinyasiResource::collection($query->get()));
     }
 
-    /**
-     * Detail satu manifest beserta rincian produk (untuk halaman detail Buku Transaksi)
-     */
     public function show(string $kode_manifest)
     {
         $konsinyasi = Konsinyasi::with(['pedagang', 'details.produk'])->find($kode_manifest);
@@ -53,7 +50,7 @@ class KonsinyasiController extends Controller
     }
 
     /**
-     * Pengambilan Pagi (BR-01, BR-03, BR-04) + Catat Event Outbox
+     * Pengambilan Pagi (BR-01, BR-03, BR-04, BR-07 Wajib Deposit >= 50%) + Outbox
      */
     public function store(AmbilKonsinyasiRequest $request)
     {
@@ -87,12 +84,15 @@ class KonsinyasiController extends Controller
                 $tanggal = now()->toDateString();
                 $urutan = Konsinyasi::whereDate('tanggal_konsinyasi', $tanggal)->count() + 1;
                 $kodeManifest = sprintf('KSY-%s-%03d', now()->format('Ymd'), $urutan);
+                $nominalDeposit = (int) $valid['nominal_deposit'];
 
                 $konsinyasi = Konsinyasi::create([
                     'kode_manifest' => $kodeManifest,
                     'kode_pedagang' => $pedagang->kode_pedagang,
                     'tanggal_konsinyasi' => $tanggal,
                     'status' => 'BERJALAN',
+                    'nominal_deposit' => $nominalDeposit,
+                    'status_deposit' => 'DITAHAN',
                     'total_tagihan_setoran' => 0,
                     'total_kerugian_waste' => 0,
                     'waktu_ambil' => now(),
@@ -137,6 +137,18 @@ class KonsinyasiController extends Controller
                     ];
                 }
 
+                // BR-07: Wajib uang jaminan minimal 50% dari nilai barang yang dibawa
+                $minimalDeposit = (int) ceil($estimasiNilaiBawa * 0.5);
+                if ($nominalDeposit < $minimalDeposit) {
+                    throw new RuntimeException(
+                        sprintf(
+                            'DEPOSIT:Minimal uang jaminan adalah 50%% dari nilai barang (Rp %s), sedangkan jaminan yang diserahkan hanya Rp %s.',
+                            number_format($minimalDeposit, 0, ',', '.'),
+                            number_format($nominalDeposit, 0, ',', '.')
+                        )
+                    );
+                }
+
                 // Simpan event KonsinyasiDiambil ke tabel Outbox dalam transaksi yang sama
                 Outbox::create([
                     'message_id' => (string) Str::uuid(),
@@ -150,6 +162,8 @@ class KonsinyasiController extends Controller
                             'nama_pedagang' => $pedagang->nama_pedagang,
                         ],
                         'estimasi_nilai_bawa' => $estimasiNilaiBawa,
+                        'nominal_deposit' => $nominalDeposit,
+                        'status_deposit' => 'DITAHAN',
                         'items' => $eventItems,
                     ],
                 ]);
@@ -163,6 +177,14 @@ class KonsinyasiController extends Controller
             if (str_starts_with($e->getMessage(), 'CONFLICT:')) {
                 return ApiProblem::respond(409, 'Stok gudang tidak mencukupi', substr($e->getMessage(), 9));
             }
+            if (str_starts_with($e->getMessage(), 'DEPOSIT:')) {
+                return ApiProblem::respond(
+                    422,
+                    'Uang jaminan (deposit) tidak mencukupi',
+                    substr($e->getMessage(), 8),
+                    'https://localhost:8000/api/v1/problems/deposit-tidak-mencukupi'
+                );
+            }
             throw $e;
         }
 
@@ -172,7 +194,7 @@ class KonsinyasiController extends Controller
     }
 
     /**
-     * Setoran & Rekonsiliasi Sore (BR-02, BR-05, BR-06) + Catat Event Outbox
+     * Setoran & Rekonsiliasi Sore (BR-02, BR-05, BR-06) + Pengembalian Deposit + Outbox
      */
     public function setoran(SetoranKonsinyasiRequest $request, string $kode_manifest)
     {
@@ -186,7 +208,6 @@ class KonsinyasiController extends Controller
             );
         }
 
-        // BR-05: Manifest selesai terkunci permanen
         if ($konsinyasi->status === 'SELESAI') {
             return ApiProblem::respond(
                 409,
@@ -270,14 +291,16 @@ class KonsinyasiController extends Controller
                 ];
             }
 
+            $statusDeposit = $konsinyasi->nominal_deposit > 0 ? 'DIKEMBALIKAN' : 'TIDAK_ADA';
+
             $konsinyasi->update([
                 'status' => 'SELESAI',
+                'status_deposit' => $statusDeposit,
                 'total_tagihan_setoran' => $totalTagihan,
                 'total_kerugian_waste' => $totalWaste,
                 'waktu_setor' => now(),
             ]);
 
-            // Simpan event KonsinyasiDisetor ke tabel Outbox dalam transaksi yang sama
             Outbox::create([
                 'message_id' => (string) Str::uuid(),
                 'jenis' => 'KonsinyasiDisetor',
@@ -289,9 +312,12 @@ class KonsinyasiController extends Controller
                         'kode_pedagang' => $konsinyasi->pedagang->kode_pedagang,
                         'nama_pedagang' => $konsinyasi->pedagang->nama_pedagang,
                     ],
+                    'nominal_deposit' => $konsinyasi->nominal_deposit,
+                    'status_deposit' => $statusDeposit,
                     'ringkasan_keuangan' => [
                         'total_tagihan_setoran' => $totalTagihan,
                         'total_kerugian_waste' => $totalWaste,
+                        'nominal_deposit' => $konsinyasi->nominal_deposit,
                         'mata_uang' => 'IDR',
                     ],
                     'items' => $eventItems,

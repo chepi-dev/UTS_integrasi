@@ -24,13 +24,11 @@ class ProcessKonsinyasiEvent implements ShouldQueue
 
     public function handle(): void
     {
-        // 1. Pengecekan Idempotensi
         if (ProcessedMessage::where('message_id', $this->messageId)->exists()) {
             Log::info("Pesan {$this->messageId} sudah pernah diproses. Melewati.");
             return;
         }
 
-        // 2. Validasi struktur dasar payload
         if (!isset($this->payload['kode_manifest']) || !isset($this->payload['pedagang'])) {
             throw new Exception('Payload konsinyasi tidak valid.');
         }
@@ -40,11 +38,28 @@ class ProcessKonsinyasiEvent implements ShouldQueue
             $pedagang = $this->payload['pedagang'];
             $tanggal = $this->payload['tanggal_konsinyasi'] ?? now()->toDateString();
 
-            // Hanya buat jurnal keuangan saat setoran sore selesai (konsinyasi.disetor)
+            // 1. Jurnal Penerimaan Deposit saat Pengambilan Pagi (konsinyasi.diambil)
+            if ($this->routingKey === 'konsinyasi.diambil') {
+                $deposit = (int) ($this->payload['nominal_deposit'] ?? 0);
+                if ($deposit > 0) {
+                    JurnalPembukuan::create([
+                        'kode_manifest' => $kodeManifest,
+                        'kode_pedagang' => $pedagang['kode_pedagang'],
+                        'nama_pedagang' => $pedagang['nama_pedagang'],
+                        'tanggal_transaksi' => $tanggal,
+                        'jenis_jurnal' => 'PENERIMAAN_DEPOSIT',
+                        'nominal' => $deposit,
+                        'keterangan' => "Titipan uang jaminan (deposit) pengambilan {$kodeManifest} ({$pedagang['nama_pedagang']})",
+                    ]);
+                }
+            }
+
+            // 2. Jurnal Setoran, Waste, & Pengembalian Deposit saat Setoran Sore (konsinyasi.disetor)
             if ($this->routingKey === 'konsinyasi.disetor' && isset($this->payload['ringkasan_keuangan'])) {
                 $keuangan = $this->payload['ringkasan_keuangan'];
                 $pemasukan = (int) ($keuangan['total_tagihan_setoran'] ?? 0);
                 $kerugian = (int) ($keuangan['total_kerugian_waste'] ?? 0);
+                $deposit = (int) ($keuangan['nominal_deposit'] ?? $this->payload['nominal_deposit'] ?? 0);
 
                 if ($pemasukan > 0) {
                     JurnalPembukuan::create([
@@ -69,8 +84,21 @@ class ProcessKonsinyasiEvent implements ShouldQueue
                         'keterangan' => "Kerugian tahu/tempe rusak/basi pada {$kodeManifest} ({$pedagang['nama_pedagang']})",
                     ]);
                 }
+
+                if ($deposit > 0) {
+                    JurnalPembukuan::create([
+                        'kode_manifest' => $kodeManifest,
+                        'kode_pedagang' => $pedagang['kode_pedagang'],
+                        'nama_pedagang' => $pedagang['nama_pedagang'],
+                        'tanggal_transaksi' => $tanggal,
+                        'jenis_jurnal' => 'PENGEMBALIAN_DEPOSIT',
+                        'nominal' => $deposit,
+                        'keterangan' => "Pengembalian uang jaminan setoran lunas {$kodeManifest} ({$pedagang['nama_pedagang']})",
+                    ]);
+                }
             }
 
+            // 3. Jurnal Kerugian Stok Basi Gudang (konsinyasi.stok_basi)
             if ($this->routingKey === 'konsinyasi.stok_basi' && isset($this->payload['ringkasan_keuangan'])) {
                 $keuangan = $this->payload['ringkasan_keuangan'];
                 $kerugian = (int) ($keuangan['total_kerugian_waste'] ?? 0);

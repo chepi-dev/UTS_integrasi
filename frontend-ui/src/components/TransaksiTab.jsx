@@ -85,6 +85,7 @@ export default function TransaksiTab() {
               <th className="px-5 py-3">Manifest</th>
               <th className="px-5 py-3">Pedagang</th>
               <th className="px-5 py-3">Tanggal</th>
+              <th className="px-5 py-3">Uang Jaminan</th>
               <th className="px-5 py-3">Status</th>
               <th className="px-5 py-3">Tagihan Setoran</th>
               <th className="px-5 py-3">Kerugian Waste</th>
@@ -94,7 +95,7 @@ export default function TransaksiTab() {
           <tbody className="divide-y divide-slate-100">
             {list.length === 0 ? (
               <tr>
-                <td colSpan="7" className="px-5 py-6 text-center text-slate-400">
+                <td colSpan="8" className="px-5 py-6 text-center text-slate-400">
                   Tidak ada transaksi ditemukan.
                 </td>
               </tr>
@@ -104,6 +105,10 @@ export default function TransaksiTab() {
                   <td className="px-5 py-3 font-mono text-xs font-semibold">{m.kode_manifest}</td>
                   <td className="px-5 py-3">{m.pedagang?.nama_pedagang || m.kode_pedagang}</td>
                   <td className="px-5 py-3">{m.tanggal_konsinyasi}</td>
+                  <td className="px-5 py-3">
+                    <div className="font-medium text-blue-700">{formatRupiah(m.nominal_deposit)}</div>
+                    <div className="text-[11px] text-slate-500">{m.status_deposit || '-'}</div>
+                  </td>
                   <td className="px-5 py-3">
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
@@ -138,8 +143,10 @@ export default function TransaksiTab() {
               <div>
                 <h3 className="font-bold text-slate-800">Detail Manifest: {detail.kode_manifest}</h3>
                 <p className="text-xs text-slate-500">
-                  Pedagang: {detail.pedagang?.nama_pedagang} | Ambil: {formatWaktu(detail.waktu_ambil)} | Setor:{' '}
-                  {formatWaktu(detail.waktu_setor)}
+                  Pedagang: {detail.pedagang?.nama_pedagang} | Jaminan: {formatRupiah(detail.nominal_deposit)} ({detail.status_deposit})
+                </p>
+                <p className="text-xs text-slate-400">
+                  Ambil: {formatWaktu(detail.waktu_ambil)} | Setor: {formatWaktu(detail.waktu_setor)}
                 </p>
               </div>
               <button
