@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Package, Plus, Factory } from 'lucide-react';
-import { getProduk, createProduk, tambahProduksi } from '../api/produkApi';
+import { Package, Plus, Factory, Trash2, AlertTriangle } from 'lucide-react';
+import { getProduk, createProduk, tambahProduksi, kurangiStokBasi } from '../api/produkApi';
 import { formatRupiah } from '../utils/format';
 import ErrorAlert from './ErrorAlert';
 
@@ -9,6 +9,7 @@ export default function StokTab({ role }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
+  const [basiInputs, setBasiInputs] = useState({});
 
   // Form Tambah Produk (Pemilik)
   const [newProduk, setNewProduk] = useState({
@@ -70,10 +71,54 @@ export default function StokTab({ role }) {
     try {
       await tambahProduksi(produksiForm.kode_produk, {
         jumlah_produksi: Number(produksiForm.jumlah_produksi),
-        catatan: produksiForm.catatan || 'Produksi harian masuk',
       });
       setSuccessMsg(`Stok produksi ${produksiForm.kode_produk} berhasil ditambahkan.`);
       setProduksiForm((prev) => ({ ...prev, jumlah_produksi: '' }));
+      loadProduk();
+    } catch (err) {
+      setError({ status: err.status, title: err.message, detail: err.detail });
+    }
+  };
+
+  const handleKurangiBasi = async (item) => {
+    const jumlah = Number(basiInputs[item.kode_produk] || 0);
+    if (!jumlah || jumlah < 1) {
+      setError({
+        status: 422,
+        title: 'Jumlah stok basi belum diisi',
+        detail: `Masukkan jumlah unit ${item.nama_produk} yang basi (minimal 1).`,
+      });
+      return;
+    }
+
+    setError(null);
+    setSuccessMsg('');
+    try {
+      await kurangiStokBasi(item.kode_produk, { jumlah_basi: jumlah });
+      setSuccessMsg(
+        `Stok basi ${item.nama_produk} sebanyak ${jumlah} unit berhasil dikurangi dan dicatat sebagai kerugian.`
+      );
+      setBasiInputs((prev) => ({ ...prev, [item.kode_produk]: '' }));
+      loadProduk();
+    } catch (err) {
+      setError({ status: err.status, title: err.message, detail: err.detail });
+    }
+  };
+
+  const handleHapusStokBasi = async (item) => {
+    const konfirmasi = window.confirm(
+      `Hapus seluruh sisa stok ${item.nama_produk} (${item.stok_gudang} unit) karena basi? Nilai kerugian akan otomatis masuk ke pembukuan.`
+    );
+    if (!konfirmasi) return;
+
+    setError(null);
+    setSuccessMsg('');
+    try {
+      await kurangiStokBasi(item.kode_produk, { hapus_semua: true });
+      setSuccessMsg(
+        `Seluruh sisa stok basi ${item.nama_produk} (${item.stok_gudang} unit) berhasil dihapus menjadi 0.`
+      );
+      setBasiInputs((prev) => ({ ...prev, [item.kode_produk]: '' }));
       loadProduk();
     } catch (err) {
       setError({ status: err.status, title: err.message, detail: err.detail });
@@ -193,12 +238,13 @@ export default function StokTab({ role }) {
                 <th className="px-5 py-3">Jenis</th>
                 <th className="px-5 py-3">Harga Setor</th>
                 <th className="px-5 py-3">Stok Gudang</th>
+                <th className="px-5 py-3">Penanganan Stok Basi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan="5" className="px-5 py-6 text-center text-slate-400">
+                  <td colSpan="6" className="px-5 py-6 text-center text-slate-400">
                     Memuat data produk...
                   </td>
                 </tr>
@@ -217,6 +263,41 @@ export default function StokTab({ role }) {
                       >
                         {item.stok_gudang} unit
                       </span>
+                    </td>
+                    <td className="px-5 py-3">
+                      {item.stok_gudang > 0 ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <input
+                            type="number"
+                            min="1"
+                            max={item.stok_gudang}
+                            placeholder="Jml"
+                            value={basiInputs[item.kode_produk] || ''}
+                            onChange={(e) =>
+                              setBasiInputs((prev) => ({ ...prev, [item.kode_produk]: e.target.value }))
+                            }
+                            className="w-20 px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleKurangiBasi(item)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-amber-100 hover:bg-amber-200 text-amber-800 font-semibold rounded-lg text-xs cursor-pointer"
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5" />
+                            Kurangi Basi
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleHapusStokBasi(item)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-red-100 hover:bg-red-200 text-red-700 font-semibold rounded-lg text-xs cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Hapus Stok
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-slate-400 italic">Stok kosong</span>
+                      )}
                     </td>
                   </tr>
                 ))

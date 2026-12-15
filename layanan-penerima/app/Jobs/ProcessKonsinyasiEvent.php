@@ -71,6 +71,26 @@ class ProcessKonsinyasiEvent implements ShouldQueue
                 }
             }
 
+            if ($this->routingKey === 'konsinyasi.stok_basi' && isset($this->payload['ringkasan_keuangan'])) {
+                $keuangan = $this->payload['ringkasan_keuangan'];
+                $kerugian = (int) ($keuangan['total_kerugian_waste'] ?? 0);
+                $produkInfo = $this->payload['produk'] ?? [];
+                $namaProduk = $produkInfo['nama_produk'] ?? 'Produk';
+                $jumlahBasi = (int) ($produkInfo['jumlah_basi'] ?? 0);
+
+                if ($kerugian > 0) {
+                    JurnalPembukuan::create([
+                        'kode_manifest' => $kodeManifest,
+                        'kode_pedagang' => $pedagang['kode_pedagang'],
+                        'nama_pedagang' => $pedagang['nama_pedagang'],
+                        'tanggal_transaksi' => $tanggal,
+                        'jenis_jurnal' => 'BEBAN_WASTE',
+                        'nominal' => $kerugian,
+                        'keterangan' => "Penghapusan/pengurangan stok basi {$namaProduk} ({$jumlahBasi} unit)",
+                    ]);
+                }
+            }
+
             ProcessedMessage::create([
                 'message_id' => $this->messageId,
                 'event_name' => $this->routingKey ?: 'konsinyasi.event',

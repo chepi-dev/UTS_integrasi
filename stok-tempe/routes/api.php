@@ -20,6 +20,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
         Route::get('/pedagang', [PedagangController::class, 'index'])->name('pedagang.index');
         Route::get('/konsinyasi', [KonsinyasiController::class, 'index'])->name('konsinyasi.index');
         Route::get('/konsinyasi/{kode_manifest}', [KonsinyasiController::class, 'show'])->name('konsinyasi.show');
+        Route::post('/produk/{kode_produk}/stok-basi', [ProdukController::class, 'stokBasi'])->name('produk.stok-basi');
 
         // Khusus Role: Pemilik (Manajemen Master Data)
         Route::middleware('role:pemilik')->group(function () {

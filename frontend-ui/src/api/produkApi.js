@@ -13,3 +13,9 @@ export const tambahProduksi = (kodeProduk, payload) =>
     method: 'POST',
     body: JSON.stringify(payload),
   });
+
+export const kurangiStokBasi = (kodeProduk, payload) =>
+  apiRequest(STOK_API, `/produk/${encodeURIComponent(kodeProduk)}/stok-basi`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
